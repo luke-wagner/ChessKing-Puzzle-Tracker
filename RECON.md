@@ -47,10 +47,34 @@ comment. Comments are stored as string IDs in the XML, so the readable hint
 text exists only in the rendered page and has to be read from the DOM when
 it appears.
 
+## Confirmed by the first real session (Dec 16, 2026, 53 puzzles)
+
+- **Move status:** `0` = wrong, `100` = correct (any correct move, not just
+  the final one), `50` = partial credit (seen once, mid-puzzle, with no
+  refutation and full points for the puzzle).
+- **Event order is not intuitive.** Per player move, after
+  `moveAttemptedByPlayer`:
+
+  | Move | Order |
+  |---|---|
+  | Solving move | `taskSolveStats` → `taskMoveStats(100)` |
+  | Correct, not final | `taskMoveStats(100)` → site reply (`moveSet`, `afterMoveSequenceDone`) |
+  | Wrong | `afterMoveSequenceDone` → `taskMoveStats(0)` → refutation line (repeated `moveSet`/`afterMoveSequenceDone`) |
+
+- **Every `afterMoveSequenceDone` mentions "refutation"**, because the whole
+  solution tree rides along. Only a sequence following a wrong move is a
+  refutation.
+- **The "hint" is mostly symbols.** After a wrong move, the visible comment
+  area (`cc-notation__comments`) shows annotation glyphs such as `??`, `?!` and
+  `±`, sometimes with the source game ("Alekhin - Rubinstein, San Remo
+  1931"), rather than prose advice.
+- **Rating only moves on first solves.** The solved overlay said "Evaluation
+  and rating haven't changed. At least 24 hours must pass…" on re-solves, and
+  `ratingChange` was 0 throughout.
+- The page reopens on the last puzzle you viewed, so a session usually starts
+  with a `skipped` attempt if you then pick a different puzzle.
+
 ## Still unconfirmed
 
-- The `status` value for a correct but non-final move in a multi-move
-  puzzle. Every puzzle tested so far was solved in one move.
-- The exact DOM element that shows the hint text.
 - Whether other courses use the same event bus. Assume yes, but log the
   course ID and keep raw data either way.

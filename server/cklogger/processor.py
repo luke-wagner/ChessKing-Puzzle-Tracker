@@ -3,9 +3,12 @@
 Behaviour is based on recon of learn.chessking.com (see RECON.md):
 
 - POST /learning/course/lesson/task  -> a puzzle was opened (FEN + full content)
-- board event taskMoveStats           -> one of your moves (status 0 = wrong, 100 = solved)
-- board event afterMoveSequenceDone   -> contains "refutation" after a wrong move
-- board event taskSolveStats          -> puzzle solved (points, time)
+- board event taskMoveStats           -> one of your moves (status 0 = wrong, 50 = partial
+                                        credit, 100 = correct)
+- board event afterMoveSequenceDone   -> the site played a sequence; after a wrong move
+                                        that's the refutation (the "hint")
+- board event taskSolveStats          -> puzzle solved (points, time). Fires *before* the
+                                        solving move's taskMoveStats.
 - POST /learning/course/task/solve    -> server confirms the solve and returns your rating
 
 `process` must be deterministic given events in insertion order, so derived
@@ -28,6 +31,7 @@ SOLVE_PATH = "/learning/course/task/solve"
 IDLE_TIMEOUT_MS = 6 * 60 * 60 * 1000
 MOVE_LOOKBACK_MS = 3000   # moveAttemptedByPlayer fires just before taskMoveStats
 HINT_WINDOW_MS = 15000    # visible text this soon after a wrong move counts as its hint
+SOLVED_GRACE_MS = 10000   # the solving move's event arrives just after "solved"
 
 
 def process(conn: sqlite3.Connection, ev: dict) -> None:
@@ -229,11 +233,12 @@ def _task_move(conn, ev):
 
 
 def _move_sequence_done(conn, ev):
-    if "refutation" not in json.dumps(ev.get("data")):
-        return
+    # The site plays a sequence after correct moves too (its reply), and the
+    # whole solution tree rides along, so "refutation" text alone means
+    # nothing. A sequence right after a wrong move is the refutation/hint.
     a = _open_attempt(conn, ev["page_id"])
     m = _last_move(conn, a) if a else None
-    if m is None or m["refutation_shown"]:
+    if m is None or m["is_correct"] != 0 or m["refutation_shown"]:
         return
     conn.execute("UPDATE moves SET refutation_shown = 1 WHERE move_id = ?", (m["move_id"],))
     conn.execute(
@@ -325,6 +330,16 @@ def _ensure_attempt(conn, ev, course_id, task_id):
     a = _open_attempt(conn, ev["page_id"])
     if a and a["course_id"] == course_id and a["task_id"] == task_id:
         return a
+    # The site fires taskSolveStats *before* the solving move's taskMoveStats,
+    # so that move arrives just after its attempt was closed as solved.
+    just_solved = conn.execute(
+        """SELECT * FROM attempts WHERE page_id = ? AND course_id = ? AND task_id = ?
+             AND outcome = 'solved' AND ? - ended_ms BETWEEN 0 AND ?
+           ORDER BY attempt_id DESC LIMIT 1""",
+        (ev["page_id"], course_id, task_id, ev["ts_ms"], SOLVED_GRACE_MS),
+    ).fetchone()
+    if just_solved:
+        return just_solved
     if a:
         _close(conn, a, "switched_task", ev["ts_ms"])
     attempt_id = _start_attempt(conn, ev, course_id, task_id, _s(ev.get("lesson_id")),

@@ -106,10 +106,11 @@ Each row stores:
 - the time of the move
 - the move (`f5g5`), the from/to squares, the piece, and any piece captured
 - the position before the move (FEN)
-- the site's raw `status` (0 for wrong, 100 for the solving move) and
-  `is_correct`
+- the site's raw `status` (0 wrong, 50 partial credit, 100 correct) and
+  `is_correct` (1 for any status above 0)
 - whether the site played out a refutation in response
-- the hint text shown on screen after a wrong move
+- the hint text shown on screen after a wrong move. On this course, that's
+  mostly annotation symbols like `??` or `?!`, not written advice.
 
 The site's replies (its own moves in a line, refutation animations) are kept
 in `events` but aren't rows here. The site doesn't report the position after
@@ -132,8 +133,7 @@ or security tokens, or other headers.
   The lesson appears as `p13` in the address but `13` in the site's data.
 - **Adding fields is cheap.** Each table has an `extra` column, and the raw
   `events` table keeps everything, so new fields can be pulled out later.
-- **Unconfirmed details:** what `status` a correct but unfinished move gets
-  in a multi-move puzzle, and exactly which on-screen element holds the hint
-  text. The logger records broadly enough to work both out from real data.
+- **Rating only changes on a first solve.** Re-solving a puzzle within 24
+  hours (and possibly ever) leaves it unchanged, so `rating_change` is often 0.
 - **Everything stays on your computer**, in `data/chessking.sqlite3` (not
   tracked in Git).

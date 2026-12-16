@@ -59,22 +59,28 @@ class ProcessorTest(unittest.TestCase):
         self.conn = db.connect(":memory:")
         s = Session(self.conn)
         s.send("page", "page_load", {"user_agent": "TestAgent"})
-        # Puzzle 220: wrong move, refutation + hint, then the solving move
+        # Puzzle 220 in the site's real event order (see RECON.md): a wrong
+        # move's refutation sequence starts before its taskMoveStats, and
+        # taskSolveStats fires before the solving move's taskMoveStats.
         s.load_task(220, FEN_220, grid_index=3)
-        s.move(220, FEN_220, "f5g5", 0)
-        s.send("board", "taskStarted", {"id": "220@8"}, dt=2)
+        s.send("board", "moveAttemptedByPlayer", {"from": "f5", "to": "g5", "piece": "queen"}, dt=500)
+        s.send("board", "taskStarted", {"id": "220@8"}, dt=1)
+        s.send("board", "afterMoveSequenceDone", {"tutorsBefore": []}, dt=1)
+        s.send("board", "taskMoveStats", {"id": "220@8", "fen": FEN_220, "answerToken": "f5g5", "status": 0}, dt=1)
         s.send("board", "afterMoveSequenceDone",
-               {"tutorsBefore": ['<bTut0><movekind kind="refutation" type="advantage" id="220@8"/></bTut0>']}, dt=20)
+               {"tutorsBefore": ['<bTut0><movekind kind="refutation" type="advantage" id="220@8"/></bTut0>']}, dt=600)
         s.send("ui", "visible_text", {"trigger": "afterMoveSequenceDone",
                                       "texts": [{"cls": "comment", "text": "Not the best move."}]}, dt=300)
-        s.move(220, FEN_220, "c7c8", 100)
+        s.send("board", "afterMoveSequenceDone", {"note": "refutation line continues"}, dt=600)
+        s.send("board", "moveAttemptedByPlayer", {"from": "c7", "to": "c8", "piece": "rook"}, dt=5000)
         s.send("board", "taskSolveStats", {"id": "220@8", "time": 516, "points": 10, "success": 50,
-                                           "overlay": {"points": "Score: 10 / 20"}}, dt=10)
+                                           "overlay": {"points": "Score: 10 / 20"}}, dt=3)
+        s.send("board", "taskMoveStats", {"id": "220@8", "fen": FEN_220, "answerToken": "c7c8", "status": 100}, dt=6)
         s.send("network", "/learning/course/task/solve", {
             "method": "POST", "path": "/learning/course/task/solve", "status": 200,
             "request_body": {"courseId": "8", "taskId": "220", "points": "10", "time": "516"},
             "response_body": json.dumps({"newRating": 1774, "ratingChange": 0, "ratingChanged": False}),
-        }, dt=300)
+        }, dt=200)
         # Puzzle 223: one move, then leave the page
         s.load_task(223, FEN_223, grid_index=4)
         s.move(223, FEN_223, "h2h3", 0)
@@ -108,9 +114,23 @@ class ProcessorTest(unittest.TestCase):
         self.assertEqual([m["is_correct"] for m in moves], [0, 1])
         self.assertEqual(moves[0]["fen_before"], FEN_220)
         self.assertEqual((moves[0]["from_sq"], moves[0]["to_sq"], moves[0]["piece"]), ("f5", "g5", "queen"))
+        self.assertEqual(moves[1]["piece"], "rook")
         self.assertEqual(moves[0]["refutation_shown"], 1)
         self.assertEqual(moves[0]["hint_text"], "Not the best move.")
         self.assertIsNone(moves[1]["hint_text"])
+
+    def test_solving_move_joins_solved_attempt(self):
+        # Exactly one attempt per puzzle, even though "solved" precedes the move
+        self.assertEqual([a["task_id"] for a in self.attempts()], ["220", "223"])
+
+    def test_correct_move_sequence_is_not_a_hint(self):
+        s = Session(self.conn, page_id="page-5", t0=5_000_000)
+        s.load_task(250, FEN_223, grid_index=0)
+        s.move(250, FEN_223, "g3g7", 100)
+        s.send("board", "afterMoveSequenceDone",
+               {"variations": ['<movekind kind="refutation"/>'], "note": "site reply"}, dt=600)
+        a = self.conn.execute("SELECT * FROM attempts WHERE task_id = '250'").fetchone()
+        self.assertEqual((a["hint_count"], a["wrong_move_count"]), (0, 0))
 
     def test_abandoned_attempt(self):
         a = self.attempts()[1]
