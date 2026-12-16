@@ -4,9 +4,23 @@ Records your own puzzle sessions on [Chess King Learn](https://learn.chessking.c
 (the puzzles you open, every move you try, wrong moves and the hints they
 trigger, solves, points and timing) into a SQLite database on this computer.
 
-- `BRIEF.md`: what this project is for
 - `RECON.md`: how the site works, and why the logger hooks what it hooks
 - `SCHEMA.md`: what is stored, in plain English
+
+## Scope
+
+- **Personal use only.** It passively records your own sessions as you solve.
+  It never crawls, bulk-downloads or exports course content on its own.
+- **Data stays on this computer.**
+- **Not tied to one course.** Every row carries the course ID, and IDs are
+  stored as text, because lesson and puzzle numbering may differ between courses.
+- The data's eventual use is undecided, so the schema stays general and the
+  raw events are kept in full.
+
+Open questions:
+- Whether Chess King's terms of service restrict client-side logging like this.
+- Which Ivashchenko course(s) are owned (Vol 1, Vol 2, or a combined course)
+  and their exercise counts. Logging so far is all course 8.
 
 ## How it fits together
 
