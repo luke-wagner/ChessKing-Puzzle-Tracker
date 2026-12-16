@@ -1,0 +1,89 @@
+# Chess King Puzzle Logger
+
+Records your own puzzle sessions on [Chess King Learn](https://learn.chessking.com)
+(the puzzles you open, every move you try, wrong moves and the hints they
+trigger, solves, points and timing) into a SQLite database on this computer.
+
+- `BRIEF.md`: what this project is for
+- `RECON.md`: how the site works, and why the logger hooks what it hooks
+- `SCHEMA.md`: what is stored, in plain English
+
+## How it fits together
+
+```
+Chess King page ──► extension/inject.js     watches puzzle requests + the board's event bus
+                    extension/content.js    passes events to the extension
+                    extension/background.js queues them, adds a session ID, sends them to ↓
+server/ckserver.py  (127.0.0.1:8765)        stores raw events, works out attempts and moves
+data/chessking.sqlite3                      the database (not tracked in Git)
+server/cktool.py                            look at, export or rebuild the data
+```
+
+Nothing leaves your computer. The extension runs only on `learn.chessking.com`
+and talks only to the local server. Login tokens are stripped before storage.
+
+## Setup (once)
+
+**1. Start the server automatically at login**
+
+```bash
+service/install-service.sh
+```
+
+This installs a systemd user service (`~/.config/systemd/user/chessking-logger.service`).
+Useful commands:
+
+```bash
+systemctl --user status chessking-logger      # is it running?
+journalctl --user -u chessking-logger -f      # live log
+service/install-service.sh --remove           # uninstall
+```
+
+To run it by hand instead: `python3 server/ckserver.py`
+
+**2. Load the extension in Chrome**
+
+1. Go to `chrome://extensions`
+2. Turn on **Developer mode** (top right)
+3. Click **Load unpacked** and choose this project's `extension/` folder
+4. Refresh any open Chess King tabs
+
+If the toolbar icon shows a red number, that many events are waiting because the
+server isn't reachable. They'll be sent once it's back.
+
+After changing extension code: click the reload icon on the extension's card
+in `chrome://extensions`, then refresh the Chess King tab.
+
+## Looking at the data
+
+```bash
+cd server
+python3 cktool.py summary              # totals
+python3 cktool.py attempts -n 20       # recent attempts
+python3 cktool.py moves 12             # moves in attempt 12
+python3 cktool.py export attempts_readable -o ../exports/attempts.csv
+python3 cktool.py sql "SELECT outcome, COUNT(*) FROM attempts GROUP BY outcome"
+python3 cktool.py rebuild              # recompute everything from raw events
+```
+
+`rebuild` is safe to run at any time: the raw `events` table is never
+changed, and every other table is recomputed from it. Run it after changing
+`server/cklogger/processor.py`. Stop the service first so nothing writes during
+the rebuild.
+
+## Tests
+
+```bash
+cd server && python3 -m unittest discover tests
+```
+
+## Notes
+
+- The database lives on the NAS share with this project. SQLite's faster WAL
+  mode doesn't work on network file systems, so it uses the default journal.
+  This is fine with the server as the only writer.
+- The logger depends on Chess King's page internals (`app.taskController`,
+  the board's `fireEvent`). If the site changes, the network capture should
+  keep working, and the board hooks fail quietly without breaking the site.
+  `cktool.py sql "SELECT name, COUNT(*) FROM events GROUP BY name"` shows
+  what's still arriving.

@@ -1,0 +1,10 @@
+# Logged data: personal, large, and changes constantly
+data/
+*.sqlite3
+*.sqlite3-journal
+exports/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
