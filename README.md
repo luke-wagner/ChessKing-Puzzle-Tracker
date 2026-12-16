@@ -63,7 +63,8 @@ To run it by hand instead: `python3 server/ckserver.py`
 3. Click **Load unpacked** and choose this project's `extension/` folder
 4. Refresh any open Chess King tabs
 
-Click the toolbar icon to see this month's calendar: each day is shaded by how
+Click the toolbar icon to see a monthly calendar (‹ › or PageUp/PageDown to
+change month): each day is shaded by how
 many puzzles you solved (it reads from the local server, so the server must be
 running).
 

@@ -1,5 +1,6 @@
-// Toolbar popup: this month as a calendar, each day shaded by how many
-// puzzles you solved. Data comes from the local server's /stats/daily.
+// Toolbar popup: a month as a calendar, each day shaded by how many puzzles
+// you solved. Data comes from the local server's /stats/daily. Opens on the
+// current month; the arrows step back and forth (never past this month).
 const SERVER = 'http://127.0.0.1:8765';
 const BINS = [1, 5, 15, 30]; // lower bounds of bins 1-4 (matches the legend)
 
@@ -8,37 +9,70 @@ const binOf = (n) => BINS.reduce((b, min, i) => (n >= min ? i + 1 : b), 0);
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 const now = new Date();
-const year = now.getFullYear();
-const month = now.getMonth(); // 0-based
-const monthKey = `${year}-${pad(month + 1)}`;
-const daysInMonth = new Date(year, month + 1, 0).getDate();
-const today = now.getDate();
+const thisYear = now.getFullYear();
+const thisMonth = now.getMonth(); // 0-based
+let view = { year: thisYear, month: thisMonth };
+let requestId = 0;
 
-document.getElementById('month').textContent =
-  now.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+const $ = (id) => document.getElementById(id);
+const readout = $('readout');
+
+$('prev').addEventListener('click', () => step(-1));
+$('next').addEventListener('click', () => step(1));
+$('current').addEventListener('click', () => { view = { year: thisYear, month: thisMonth }; load(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'PageUp') step(-1);
+  if (e.key === 'PageDown') step(1);
+});
+$('grid').addEventListener('mouseleave', () => { readout.innerHTML = '&nbsp;'; });
+
+function isCurrent() {
+  return view.year === thisYear && view.month === thisMonth;
+}
+
+function step(delta) {
+  const d = new Date(view.year, view.month + delta, 1);
+  if (d.getFullYear() > thisYear || (d.getFullYear() === thisYear && d.getMonth() > thisMonth)) return;
+  view = { year: d.getFullYear(), month: d.getMonth() };
+  load();
+}
 
 async function load() {
+  const id = ++requestId; // ignore replies to months we've already clicked past
+  const monthKey = `${view.year}-${pad(view.month + 1)}`;
+  $('month').textContent = new Date(view.year, view.month, 1)
+    .toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  $('next').disabled = isCurrent();
+  $('current').hidden = isCurrent();
+  $('summary').textContent = 'Loading…';
+  $('error').hidden = true;
+  readout.innerHTML = '&nbsp;';
+
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 4000);
+  let days = null;
   try {
     const r = await fetch(`${SERVER}/stats/daily?month=${monthKey}`, { signal: ctrl.signal });
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    render((await r.json()).days || {});
+    days = (await r.json()).days || {};
   } catch (e) {
-    render(null);
-    const err = document.getElementById('error');
-    err.hidden = false;
-    err.innerHTML = 'Can’t reach the local logger server. Check it with ' +
-      '<code>systemctl --user status chessking-logger</code>';
+    if (id === requestId) {
+      $('error').hidden = false;
+      $('error').innerHTML = 'Can’t reach the local logger server. Check it with ' +
+        '<code>systemctl --user status chessking-logger</code>';
+    }
   } finally {
     clearTimeout(timer);
   }
+  if (id === requestId) render(monthKey, days);
 }
 
-function render(days) {
-  const grid = document.getElementById('grid');
-  const readout = document.getElementById('readout');
+function render(monthKey, days) {
+  const grid = $('grid');
   grid.replaceChildren();
+  const { year, month } = view;
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const lastDay = isCurrent() ? now.getDate() : daysInMonth; // days that have happened
 
   const firstWeekday = new Date(year, month, 1).getDay();
   for (let i = 0; i < firstWeekday; i++) {
@@ -50,8 +84,8 @@ function render(days) {
 
   let activeDays = 0, total = 0;
   for (let d = 1; d <= daysInMonth; d++) {
-    const date = new Date(year, month, d);
-    const label = date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+    const label = new Date(year, month, d)
+      .toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
     const info = days && days[`${monthKey}-${pad(d)}`];
     const solved = info ? info.solved : 0;
     const cell = document.createElement('div');
@@ -59,11 +93,11 @@ function render(days) {
     cell.textContent = d;
     cell.setAttribute('role', 'gridcell');
 
-    if (d > today) {
+    if (d > lastDay) {
       cell.classList.add('future');
       cell.setAttribute('aria-label', `${label}: upcoming`);
     } else {
-      if (d === today) cell.classList.add('today');
+      if (isCurrent() && d === lastDay) cell.classList.add('today');
       if (days) cell.classList.add('b' + binOf(solved));
       if (solved) { activeDays++; total += solved; }
       let text = days ? `${label}: ${plural(solved, 'puzzle')} solved` : `${label}: no data`;
@@ -76,11 +110,9 @@ function render(days) {
     }
     grid.append(cell);
   }
-  grid.addEventListener('mouseleave', () => { readout.innerHTML = '&nbsp;'; });
 
-  document.getElementById('summary').textContent = days
-    ? `${plural(total, 'puzzle')} solved on ${activeDays} of ${today} days so far`
-    : 'No data';
+  $('summary').textContent = !days ? 'No data'
+    : `${plural(total, 'puzzle')} solved on ${activeDays} of ${lastDay} days${isCurrent() ? ' so far' : ''}`;
 }
 
 load();

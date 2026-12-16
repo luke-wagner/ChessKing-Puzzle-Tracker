@@ -42,7 +42,25 @@ body {
   font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 main { padding: 14px 16px 12px; }
-h1 { margin: 0; font-size: 15px; font-weight: 600; }
+h1 { margin: 0; font-size: 15px; font-weight: 600; min-width: 0; }
+
+.month-nav { display: flex; align-items: center; gap: 4px; }
+.month-nav h1 { margin-right: auto; } /* arrows stay put as month names change length */
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.nav {
+  width: 24px; height: 24px; border-radius: 4px;
+  font-size: 18px; line-height: 1;
+  color: var(--text-secondary);
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.nav:hover:not(:disabled) { background: var(--surface-2); color: var(--text-primary); }
+.nav:disabled { color: var(--border); cursor: default; }
+.link {
+  padding: 2px 4px; border-radius: 4px;
+  font-size: 12px; color: var(--text-secondary); text-decoration: underline;
+}
+.link:hover { color: var(--text-primary); }
 header p { margin: 2px 0 12px; }
 .secondary { color: var(--text-secondary); }
 .muted { color: var(--text-muted); }

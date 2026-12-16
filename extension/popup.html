@@ -8,7 +8,12 @@
 <body>
   <main class="viz-root">
     <header>
-      <h1 id="month">Puzzle calendar</h1>
+      <div class="month-nav">
+        <h1 id="month" aria-live="polite">Puzzle calendar</h1>
+        <button id="current" class="link" type="button" hidden>This month</button>
+        <button id="prev" class="nav" type="button" aria-label="Previous month">‹</button>
+        <button id="next" class="nav" type="button" aria-label="Next month">›</button>
+      </div>
       <p id="summary" class="secondary">Loading…</p>
     </header>
 
