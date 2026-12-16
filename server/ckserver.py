@@ -10,6 +10,7 @@ import argparse
 import json
 import logging
 import os
+import signal
 import sys
 import threading
 import time
@@ -121,6 +122,10 @@ def _valid(ev):
     )
 
 
+def _raise_interrupt(signum, frame):
+    raise KeyboardInterrupt
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--host", default="127.0.0.1")
@@ -133,6 +138,11 @@ def main():
                         format="%(asctime)s %(levelname)s %(message)s")
     if args.db:
         os.environ["CK_DB_PATH"] = args.db
+    # systemd stops services with SIGTERM; exit the same way as Ctrl+C so the
+    # database is closed cleanly and no lock is left behind.
+    signal.signal(signal.SIGTERM, _raise_interrupt)
+    if db.clear_stale_lock():
+        log.warning("removed a stale database lock left by an earlier crash")
     Handler.conn = db.connect()
     log.info("database: %s", db.db_path())
     server = HTTPServer((args.host, args.port), Handler)

@@ -7,6 +7,7 @@ from it by `processor.process` and can be rebuilt with `cktool.py rebuild`.
 import json
 import os
 import sqlite3
+import time
 from pathlib import Path
 
 from .privacy import scrub
@@ -156,16 +157,40 @@ def db_path() -> Path:
 
 
 def connect(path=None) -> sqlite3.Connection:
-    path = Path(path or db_path())
-    path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(path, timeout=30)
+    if str(path) == ":memory:":
+        conn = sqlite3.connect(":memory:")
+    else:
+        path = Path(path or db_path()).resolve()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        # The project's SMB share rejects the byte-range locks SQLite normally
+        # uses ("database is locked" on every write). The unix-dotfile VFS locks
+        # with a <db>.lock directory instead, which works on network shares and
+        # still keeps the server and cktool from writing at the same time.
+        vfs = os.environ.get("CK_SQLITE_VFS", "unix-dotfile")
+        uri = path.as_uri() + (f"?vfs={vfs}" if vfs else "")
+        conn = sqlite3.connect(uri, uri=True, timeout=30)
     conn.row_factory = sqlite3.Row
-    # WAL needs shared memory, which network file systems (SMB/NFS) don't
-    # support. The default rollback journal is safe with a single writer.
+    # WAL needs shared memory, which network file systems don't support.
     conn.execute("PRAGMA journal_mode=DELETE")
     conn.execute("PRAGMA foreign_keys=ON")
     conn.executescript(SCHEMA)
     return conn
+
+
+def clear_stale_lock(path=None, max_age_s=120) -> bool:
+    """Remove a dotfile lock left by a process that died mid-write.
+
+    Writes take milliseconds, so a lock older than max_age_s is abandoned.
+    Returns True if one was removed.
+    """
+    lock = Path(str(Path(path or db_path()).resolve()) + ".lock")
+    try:
+        if time.time() - lock.stat().st_mtime > max_age_s:
+            lock.rmdir() if lock.is_dir() else lock.unlink()
+            return True
+    except FileNotFoundError:
+        pass
+    return False
 
 
 def store_event(conn: sqlite3.Connection, ev: dict, received_ms: int) -> bool:

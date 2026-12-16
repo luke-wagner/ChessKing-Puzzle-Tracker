@@ -79,9 +79,16 @@ cd server && python3 -m unittest discover tests
 
 ## Notes
 
-- The database lives on the NAS share with this project. SQLite's faster WAL
-  mode doesn't work on network file systems, so it uses the default journal.
-  This is fine with the server as the only writer.
+- The database lives on the NAS share with this project. That share rejects
+  SQLite's normal file locks (every write fails with "database is locked"), so
+  the logger uses SQLite's `unix-dotfile` locking, which locks with a
+  `chessking.sqlite3.lock` folder instead. To open the database in another tool
+  (DB Browser, pandas, etc.), open it the same way, e.g. Python:
+  `sqlite3.connect("file:data/chessking.sqlite3?vfs=unix-dotfile", uri=True)`.
+  A plain open may report "database is locked".
+- If a process ever crashes mid-write and leaves `data/chessking.sqlite3.lock`
+  behind, the server removes it on its next start if it's over 2 minutes old.
+  You can also delete it by hand while nothing is running.
 - The logger depends on Chess King's page internals (`app.taskController`,
   the board's `fireEvent`). If the site changes, the network capture should
   keep working, and the board hooks fail quietly without breaking the site.
