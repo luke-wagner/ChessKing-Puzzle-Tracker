@@ -1,8 +1,7 @@
 # What the logger stores
 
-**Status: draft.** This reflects what the first recon session (Dec 16, 2026)
-showed about how Chess King Learn works. The parts about individual moves are
-still provisional until we confirm how to capture them from the page.
+**Status: draft.** This is based on the recon sessions of Dec 16, 2026
+(details in `RECON.md`). It will change once the code exists.
 
 ## The short version
 
@@ -31,7 +30,7 @@ Nothing is trimmed for now. We can decide later what to drop.
 | Course, lesson and puzzle IDs | The page address (for example `course/8 … lesson=p13;task=215`) and every request the site makes |
 | Starting position (FEN) and solution | The site's "load puzzle" request (`/learning/course/lesson/task`) |
 | Solved, points and time | The site's "puzzle solved" request (`/learning/course/task/solve`) |
-| Your individual moves and hints | **Not sent to Chess King's server.** The site checks your moves inside the browser, so we have to read them from the page itself. *(Still to confirm.)* |
+| Your individual moves and hints | **Not sent to Chess King's server.** The site checks your moves inside the browser. We read them from the page's own board events (see `RECON.md`), and read the hint text from what's shown on screen. |
 | Abandoned | Inferred: you opened a puzzle and moved on, or closed the tab, without a "solved" request |
 
 ## The tables
@@ -89,7 +88,8 @@ opened) and **time to solve** (ended minus opened) directly.
 - whether your move was **correct or incorrect**
 - any hint or comment the site showed in response
 
-*(Provisional: this depends on the next recon step.)*
+*(Confirmed in recon: the site reports each move with the position before
+it, the move, and a right/wrong status.)*
 
 ### 5. `events`: an append-only timeline of everything
 
@@ -110,10 +110,9 @@ does **not** include cookies, login tokens or other headers.
 
 ## Things to know
 
-- **Puzzle IDs are not the numbers on the grid.** The grid shows 1-199, but
-  the site's IDs were 215, 217, 219 and 220 for consecutive puzzles. The step
-  of 2 may be a pattern in this course or a coincidence. We store the site's
-  ID and, if we can read it, the grid number too.
+- **Puzzle IDs are not the numbers on the grid.** Grid puzzles #1-5 had
+  site IDs 215, 217, 219, 220 and 223, with no regular pattern. We store
+  both the site's ID and the grid number, which the page provides.
 - **Nothing assumes a single course.** Every row carries the course ID, and
   IDs are stored as text, because other courses may number things differently
   (lesson IDs already appear as both `13` and `p13`).
