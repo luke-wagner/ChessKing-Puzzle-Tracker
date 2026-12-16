@@ -28,6 +28,7 @@ Open questions:
 Chess King page ──► extension/inject.js     watches puzzle requests + the board's event bus
                     extension/content.js    passes events to the extension
                     extension/background.js queues them, adds a session ID, sends them to ↓
+                    extension/popup.*       toolbar popup: this month's puzzle calendar
 server/ckserver.py  (127.0.0.1:8765)        stores raw events, works out attempts and moves
 data/chessking.sqlite3                      the database (not tracked in Git)
 server/cktool.py                            look at, export or rebuild the data
@@ -61,6 +62,10 @@ To run it by hand instead: `python3 server/ckserver.py`
 2. Turn on **Developer mode** (top right)
 3. Click **Load unpacked** and choose this project's `extension/` folder
 4. Refresh any open Chess King tabs
+
+Click the toolbar icon to see this month's calendar: each day is shaded by how
+many puzzles you solved (it reads from the local server, so the server must be
+running).
 
 If the toolbar icon shows a red number, that many events are waiting because the
 server isn't reachable. They'll be sent once it's back.

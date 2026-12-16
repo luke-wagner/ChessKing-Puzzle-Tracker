@@ -211,6 +211,26 @@ def store_event(conn: sqlite3.Connection, ev: dict, received_ms: int) -> bool:
     return cur.rowcount == 1
 
 
+def daily_solved(conn: sqlite3.Connection, month: str) -> dict:
+    """Solved attempts per local calendar day for a month like "2026-12".
+
+    Returns {"2026-12-16": {"solved": 53, "unique": 53}, ...}; days with
+    nothing solved are left out. Re-solving a puzzle counts again in
+    "solved" but not in "unique".
+    """
+    rows = conn.execute(
+        """SELECT date(ended_ms / 1000, 'unixepoch', 'localtime') AS day,
+                  COUNT(*) AS solved,
+                  COUNT(DISTINCT course_id || ':' || task_id) AS uniq
+           FROM attempts
+           WHERE outcome = 'solved' AND ended_ms IS NOT NULL
+             AND strftime('%Y-%m', ended_ms / 1000, 'unixepoch', 'localtime') = ?
+           GROUP BY day""",
+        (month,),
+    ).fetchall()
+    return {r["day"]: {"solved": r["solved"], "unique": r["uniq"]} for r in rows}
+
+
 def row_to_event(row: sqlite3.Row) -> dict:
     ev = dict(row)
     ev["data"] = json.loads(ev["data"]) if ev["data"] else None

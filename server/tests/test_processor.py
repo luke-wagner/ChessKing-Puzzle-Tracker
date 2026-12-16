@@ -172,6 +172,21 @@ class ProcessorTest(unittest.TestCase):
         a = self.conn.execute("SELECT * FROM attempts WHERE task_id = '240'").fetchone()
         self.assertEqual((a["outcome"], a["end_reason"]), ("abandoned", "idle_timeout"))
 
+    def test_daily_solved_uses_local_days(self):
+        import time as _time
+        conn = db.connect(":memory:")
+        # 23:59 on Dec 15 and 00:01 on Dec 16, local time: two different days
+        for i, (day, hhmm) in enumerate([(15, (23, 59)), (16, (0, 1)), (16, (9, 0))]):
+            t0 = int(_time.mktime((2026, 12, day, *hhmm, 0, 0, 0, -1)) * 1000) - 2000
+            s = Session(conn, page_id=f"day-{i}", t0=t0)
+            s.load_task(300 + (i % 2), FEN_223, grid_index=0)  # tasks 300, 301, 300
+            s.send("board", "taskSolveStats", {"id": f"{300 + (i % 2)}@8", "time": 1, "points": 20}, dt=1000)
+        self.assertEqual(db.daily_solved(conn, "2026-12"), {
+            "2026-12-15": {"solved": 1, "unique": 1},
+            "2026-12-16": {"solved": 2, "unique": 2},
+        })
+        self.assertEqual(db.daily_solved(conn, "2026-11"), {})
+
     def test_rebuild_matches_live(self):
         live = [dict(r) for r in self.conn.execute("SELECT * FROM attempts ORDER BY attempt_id")]
         live_moves = [dict(r) for r in self.conn.execute("SELECT * FROM moves ORDER BY move_id")]

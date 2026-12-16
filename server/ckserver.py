@@ -2,20 +2,23 @@
 """Local server that receives events from the Chrome extension and stores them.
 
 Listens on 127.0.0.1 only. Endpoints:
-  GET  /health   -> {"ok": true, "events": N, "db": "..."}
-  POST /events   -> body {"events": [...]}, returns {"stored": n, "duplicates": n}
+  GET  /health                     -> {"ok": true, "events": N, "db": "..."}
+  GET  /stats/daily?month=YYYY-MM  -> {"month": "...", "days": {"YYYY-MM-DD": {"solved": n, "unique": n}}}
+  POST /events                     -> body {"events": [...]}, returns {"stored": n, "duplicates": n}
 """
 
 import argparse
 import json
 import logging
 import os
+import re
 import signal
 import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -24,6 +27,7 @@ from cklogger import db, processor  # noqa: E402
 MAX_BODY = 50 * 1024 * 1024
 REQUIRED_HEADER = "X-CK-Logger"
 SWEEP_EVERY_S = 300
+MONTH = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 
 log = logging.getLogger("ckserver")
 
@@ -36,6 +40,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args):
         log.debug("%s %s", self.address_string(), fmt % args)
+
+    def _host_ok(self):
+        # Refuse requests addressed to any other hostname, so a web page can't
+        # reach this server through DNS rebinding and read your stats.
+        port = self.server.server_port
+        if self.headers.get("Host") in (f"127.0.0.1:{port}", f"localhost:{port}"):
+            return True
+        self._send(421, {"error": "wrong host"})
+        return False
 
     def _allowed_origin(self):
         origin = self.headers.get("Origin")
@@ -53,6 +66,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_OPTIONS(self):
+        if not self._host_ok():
+            return
         if not self._allowed_origin():
             return self._send(403, {"error": "origin not allowed"})
         self.send_response(204)
@@ -62,13 +77,27 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
-        if self.path != "/health":
-            return self._send(404, {"error": "not found"})
-        with self.lock:
-            n = self.conn.execute("SELECT COUNT(*) FROM events").fetchone()[0]
-        self._send(200, {"ok": True, "events": n, "db": str(db.db_path())})
+        if not self._host_ok():
+            return
+        url = urlsplit(self.path)
+        if url.path == "/health":
+            with self.lock:
+                n = self.conn.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+            return self._send(200, {"ok": True, "events": n, "db": str(db.db_path())})
+        if url.path == "/stats/daily":
+            if not self._allowed_origin():
+                return self._send(403, {"error": "forbidden"})
+            month = (parse_qs(url.query).get("month") or [""])[0]
+            if not MONTH.match(month):
+                return self._send(400, {"error": "month must look like 2026-12"})
+            with self.lock:
+                days = db.daily_solved(self.conn, month)
+            return self._send(200, {"month": month, "days": days})
+        self._send(404, {"error": "not found"})
 
     def do_POST(self):
+        if not self._host_ok():
+            return
         if self.path != "/events":
             return self._send(404, {"error": "not found"})
         # Web pages can't send a custom header cross-origin without a preflight

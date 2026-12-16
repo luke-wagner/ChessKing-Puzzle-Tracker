@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Puzzle Calendar</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="viz-root">
+    <header>
+      <h1 id="month">Puzzle calendar</h1>
+      <p id="summary" class="secondary">Loading…</p>
+    </header>
+
+    <div class="weekdays" aria-hidden="true">
+      <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
+    </div>
+    <div id="grid" class="grid" role="grid" aria-label="Puzzles solved per day this month"></div>
+
+    <p id="readout" class="readout secondary" aria-live="polite">&nbsp;</p>
+
+    <div class="legend" aria-label="Legend: puzzles solved per day">
+      <span class="muted">Puzzles</span>
+      <span class="key"><i class="b0"></i>0</span>
+      <span class="key"><i class="b1"></i>1–4</span>
+      <span class="key"><i class="b2"></i>5–14</span>
+      <span class="key"><i class="b3"></i>15–29</span>
+      <span class="key"><i class="b4"></i>30+</span>
+    </div>
+
+    <p id="error" class="error" hidden></p>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>

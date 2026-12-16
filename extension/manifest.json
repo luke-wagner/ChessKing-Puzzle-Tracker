@@ -1,21 +1,40 @@
 {
   "manifest_version": 3,
   "name": "Chess King Puzzle Logger",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Records your own puzzle sessions on Chess King Learn and sends them to a local server on this computer.",
-  "permissions": ["storage", "alarms", "unlimitedStorage"],
-  "host_permissions": ["http://127.0.0.1:8765/*"],
-  "background": { "service_worker": "background.js" },
-  "action": { "default_title": "Chess King Puzzle Logger" },
+  "permissions": [
+    "storage",
+    "alarms",
+    "unlimitedStorage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:8765/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Chess King Puzzle Logger",
+    "default_popup": "popup.html"
+  },
   "content_scripts": [
     {
-      "matches": ["https://learn.chessking.com/*"],
-      "js": ["content.js"],
+      "matches": [
+        "https://learn.chessking.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
       "run_at": "document_start"
     },
     {
-      "matches": ["https://learn.chessking.com/*"],
-      "js": ["inject.js"],
+      "matches": [
+        "https://learn.chessking.com/*"
+      ],
+      "js": [
+        "inject.js"
+      ],
       "run_at": "document_start",
       "world": "MAIN"
     }
