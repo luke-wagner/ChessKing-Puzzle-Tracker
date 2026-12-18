@@ -14,6 +14,8 @@
   --b3: #1c5cab; --b3-ink: #ffffff;
   --b4: #0d366b; --b4-ink: #ffffff;
   --error: #b42318;
+  --ok: #1a7f37;
+  --warn: #9a6700;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -30,6 +32,8 @@
     --b3: #6da7ec; --b3-ink: #0b0b0b;
     --b4: #b7d3f6; --b4-ink: #0b0b0b;
     --error: #f97066;
+    --ok: #3fb950;
+    --warn: #d29922;
   }
 }
 
@@ -120,3 +124,26 @@ header p { margin: 2px 0 12px; }
 
 .error { color: var(--error); margin: 10px 0 0; font-size: 12px; }
 .error code { color: var(--text-primary); }
+
+/* Server status: icon + short label; details in the tooltip */
+.status {
+  display: flex; align-items: center; gap: 6px;
+  margin: 8px 0 0; font-size: 11px;
+  color: var(--text-secondary);
+  cursor: default;
+}
+.status-icon { width: 14px; height: 14px; flex: none; }
+.status-icon circle { fill: var(--status-color); }
+.status-icon path {
+  fill: none; stroke: var(--surface-1); stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round; display: none;
+}
+.status.checking { --status-color: var(--text-muted); }
+.status.ok       { --status-color: var(--ok); }
+.status.waiting  { --status-color: var(--warn); }
+.status.down     { --status-color: var(--error); }
+.status.checking .mark-checking,
+.status.ok .mark-ok,
+.status.waiting .mark-ok,
+.status.down .mark-down { display: inline; }
+.status.checking .mark-checking { stroke-width: 2.4; }

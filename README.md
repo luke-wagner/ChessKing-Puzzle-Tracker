@@ -68,6 +68,11 @@ change month): each day is shaded by how
 many puzzles you solved (it reads from the local server, so the server must be
 running).
 
+The bottom of the popup shows the server status: a green check means the
+Python server is answering and no events are waiting; amber means it's up but
+some events haven't been sent yet; red means it can't be reached. Hover over
+it for details.
+
 If the toolbar icon shows a red number, that many events are waiting because the
 server isn't reachable. They'll be sent once it's back.
 

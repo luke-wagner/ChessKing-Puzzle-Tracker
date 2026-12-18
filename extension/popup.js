@@ -115,4 +115,47 @@ function render(monthKey, days) {
     : `${plural(total, 'puzzle')} solved on ${activeDays} of ${lastDay} days${isCurrent() ? ' so far' : ''}`;
 }
 
+// Server status row: is the Python server answering, and are any events
+// stuck in the extension's queue waiting to be sent to it?
+async function checkServer() {
+  const el = $('status');
+  const set = (state, label, tip) => {
+    el.className = 'status ' + state;
+    $('status-text').textContent = label;
+    el.title = tip;
+  };
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 4000);
+  let health = null;
+  try {
+    const r = await fetch(`${SERVER}/health`, { signal: ctrl.signal });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    health = await r.json();
+  } catch {
+    // leave health null
+  } finally {
+    clearTimeout(timer);
+  }
+
+  let queued = 0;
+  try { queued = ((await chrome.storage.local.get('queue')).queue || []).length; } catch {}
+
+  if (!health || !health.ok) {
+    set('down', 'Python server not reachable',
+      `Can’t reach the logger server at ${SERVER}.` +
+      (queued ? ` ${plural(queued, 'event')} waiting; they’ll be sent once it’s back.` : '') +
+      '\nCheck it with: systemctl --user status chessking-logger');
+  } else if (queued) {
+    set('waiting', `Server up · ${plural(queued, 'event')} waiting to send`,
+      `The Python server is running, but ${plural(queued, 'event')} haven’t been sent yet. ` +
+      'The extension retries every minute.');
+  } else {
+    set('ok', 'Server connected',
+      `Python backend is up and running.\n${Number(health.events).toLocaleString()} events stored. ` +
+      'No events waiting to send.');
+  }
+}
+
 load();
+checkServer();
