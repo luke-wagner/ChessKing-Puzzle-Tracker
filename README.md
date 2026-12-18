@@ -76,6 +76,10 @@ it for details.
 If the toolbar icon shows a red number, that many events are waiting because the
 server isn't reachable. They'll be sent once it's back.
 
+The toolbar icon is drawn by `tools/make_icons.py` (colours and shape are
+settings at the top of the file). Run `python3 tools/make_icons.py` to rewrite
+`extension/icons/`; it needs Google Chrome and Pillow.
+
 After changing extension code: click the reload icon on the extension's card
 in `chrome://extensions`, then refresh the Chess King tab.
 
