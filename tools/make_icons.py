@@ -2,7 +2,8 @@
 """Draw the extension's toolbar icon and write it to extension/icons/.
 
 The icon is a hollow jigsaw piece with a pawn inside, in a flat two-tone
-style: each shape has a darker shadow band down its left side, and the pawn's
+style: the piece is filled with soft white so it shows on dark toolbars, each
+shape has a darker shadow band down its left side, and the pawn's
 head has a small highlight dot on the upper left.
 
 Writes icon.svg (the source) and icon-16/32/48/128.png. The PNGs are rendered
@@ -27,6 +28,7 @@ RENDER = 512  # draw large, then scale down for clean edges
 BODY = "#4a515c"       # main tone of the outline and the pawn
 SHADE = "#30353d"      # shadow band
 HIGHLIGHT = "#b4bcc6"  # dot on the pawn's head
+BACKDROP = "#f7f7f5"   # soft white inside the piece, so it shows on dark toolbars
 
 # Piece geometry, in a 128 x 128 box. Body square L..R by T..B, with knobs on
 # the top and left and slots on the right and bottom.
@@ -84,6 +86,7 @@ def svg(size=128):
 <clipPath id="pawn">{pawn_shapes()}</clipPath>
 <mask id="outline" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128"><path d="{p}" fill="none" stroke="#fff" stroke-width="{OUTLINE}" stroke-linejoin="round"/></mask>
 </defs>
+<path d="{p}" fill="{BACKDROP}"/>
 <g mask="url(#outline)">
 <path d="{p}" fill="none" stroke="{SHADE}" stroke-width="{OUTLINE+2}" stroke-linejoin="round"/>
 <path d="{p}" fill="none" stroke="{BODY}" stroke-width="{OUTLINE}" stroke-linejoin="round" transform="translate({n(outline_shift)} {n(abs(outline_shift)*0.6)})"/>
