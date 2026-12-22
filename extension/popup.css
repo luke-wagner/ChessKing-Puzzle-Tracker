@@ -122,6 +122,21 @@ header p { margin: 2px 0 12px; }
 .key i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 .key i.b0 { background: var(--surface-2); border: 1px solid var(--border); }
 
+/* 15-minute timer row */
+.timer {
+  display: flex; align-items: center; gap: 8px;
+  margin-top: 8px; padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.timer-text { margin-right: auto; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.timer.running .timer-text { color: var(--text-primary); font-weight: 600; }
+.timer-btn {
+  padding: 3px 10px; border-radius: 4px;
+  border: 1px solid var(--border); background: var(--surface-2);
+  font-size: 12px;
+}
+.timer-btn:hover { border-color: var(--text-muted); }
+
 .error { color: var(--error); margin: 10px 0 0; font-size: 12px; }
 .error code { color: var(--text-primary); }
 

@@ -6,6 +6,7 @@
   "permissions": [
     "storage",
     "alarms",
+    "notifications",
     "unlimitedStorage"
   ],
   "host_permissions": [

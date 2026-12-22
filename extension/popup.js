@@ -157,5 +157,41 @@ async function checkServer() {
   }
 }
 
+// 15-minute timer. The end time lives in extension storage and a chrome.alarm
+// fires at that moment, so the timer keeps running after the popup closes;
+// background.js shows a notification when it's done.
+const TIMER_MS = 15 * 60 * 1000;
+let tick = null;
+
+$('timer-start').addEventListener('click', async () => {
+  const endsAt = Date.now() + TIMER_MS;
+  await chrome.storage.local.set({ timer: { endsAt } });
+  await chrome.alarms.create('puzzle-timer', { when: endsAt });
+  showTimer(endsAt);
+});
+$('timer-cancel').addEventListener('click', async () => {
+  await chrome.alarms.clear('puzzle-timer');
+  await chrome.storage.local.remove('timer');
+  showTimer(null);
+});
+
+function showTimer(endsAt) {
+  clearInterval(tick);
+  const running = endsAt && endsAt > Date.now();
+  $('timer').classList.toggle('running', !!running);
+  $('timer-start').hidden = !!running;
+  $('timer-cancel').hidden = !running;
+  if (!running) { $('timer-text').textContent = '15-minute timer'; return; }
+  const update = () => {
+    const left = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+    $('timer-text').textContent = `${Math.floor(left / 60)}:${pad(left % 60)} left`;
+    if (!left) showTimer(null);
+  };
+  update();
+  tick = setInterval(update, 250);
+}
+
+chrome.storage.local.get('timer').then(({ timer }) => showTimer(timer && timer.endsAt));
+
 load();
 checkServer();

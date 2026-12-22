@@ -72,5 +72,21 @@ async function setBadge(text, color) {
 
 // Retry every minute in case the server was down.
 chrome.alarms.get('flush').then((a) => { if (!a) chrome.alarms.create('flush', { periodInMinutes: 1 }); });
-chrome.alarms.onAlarm.addListener((a) => { if (a.name === 'flush') flush(); });
+chrome.alarms.onAlarm.addListener((a) => {
+  if (a.name === 'flush') flush();
+  if (a.name === 'puzzle-timer') timerDone();
+});
+
+// The popup's 15-minute timer: it sets the 'puzzle-timer' alarm, we announce the end.
+async function timerDone() {
+  await chrome.storage.local.remove('timer');
+  chrome.notifications.create('puzzle-timer', {
+    type: 'basic',
+    iconUrl: 'icons/icon-128.png',
+    title: 'Time’s up!',
+    message: 'Your 15-minute puzzle timer has finished.',
+    priority: 2,
+    requireInteraction: true,
+  });
+}
 chrome.runtime.onStartup.addListener(() => flush());
